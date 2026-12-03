@@ -164,6 +164,15 @@ video{display:block;width:100%;height:100%;object-fit:cover;background:#000}
 .meta span{display:block;color:var(--mute);font-size:13px;font-weight:500}
 .meta h3{margin:2px 0 0;font-size:16px;line-height:1.25;font-weight:700}
 
+/* 7b. caso The Grow: quatro trechos grandes */
+#grow{padding-block:16vh 2vh}
+.caso{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 14px}
+.caso .card.wide{grid-column:auto}
+.caso .card.wide .scr{aspect-ratio:16/9}
+.caso .meta{padding-top:12px}
+.caso .meta span{font-size:14px}
+.caso .meta h3{font-size:clamp(18px,1.55vw,25px)}
+
 /* 8. sobre */
 #sobre{padding-block:14vh 16vh}
 .sobre-g{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(28px,6vw,110px);align-items:start}
@@ -256,6 +265,7 @@ dialog::backdrop{background:rgba(5,6,8,.92)}
   .grade{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 10px}
   .card.wide{grid-column:span 2}
   .card.wide .scr{aspect-ratio:16/9}
+  .caso{grid-template-columns:minmax(0,1fr);gap:22px}
   /* no celular a faixa da fábrica cresce 25% (corta só as laterais) */
   .est video{left:-12.5%;right:auto;width:125%;height:calc(125vw * .5625 * .82)}
   .pinfo{flex-wrap:wrap}.pinfo p{display:none}
@@ -354,6 +364,16 @@ dialog::backdrop{background:rgba(5,6,8,.92)}
   </div>
 </section>
 
+<section id="grow" class="pad" aria-label="Vídeo longo com motion">
+  <div class="cab">
+    <div class="cena">
+      <h2 class="t2"><span class="rv"><span>Doze minutos de vídeo,</span></span><span class="rv"><span>animados do começo ao fim.</span></span></h2>
+      <p class="l fade">Lançamento de um condomínio rural na Flórida: legenda animada, mapas, placas presas na cena e uma cidade inteira ilustrada. Quatro trechos para assistir.</p>
+    </div>
+  </div>
+  <div class="caso" id="caso"></div>
+</section>
+
 <section id="trabalhos" class="pad" aria-label="Trabalhos">
   <div class="cab">
     <div class="cena">
@@ -427,7 +447,7 @@ const retrato = () => innerWidth / innerHeight < .75;
 if (reduce) document.documentElement.classList.add('rm');
 // nada baixa antes da hora: o pôster só entra quando o vídeo está a duas telas de distância e o vídeo
 // só baixa quando entra na tela (preload none + play pelo IntersectionObserver). No celular a fábrica vem em 1280.
-const peq = matchMedia('(max-width:600px)').matches, V9 = '?v=11', V10 = '?v=11';
+const peq = matchMedia('(max-width:600px)').matches, V9 = '?v=11', V10 = '?v=12';
 const vid = (n, arq = n) => `<video src="media/${arq}.mp4${V9}" data-poster="media/${n}.jpg${V9}" muted loop playsinline preload="none"></video>`;
 const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>';
 
@@ -435,6 +455,14 @@ const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5
 const EST = [['est1', 'A fábrica'], ['est2', 'Pesagem'], ['est3', 'Envase'], ['est4', 'Rotulagem e inspeção'], ['est5', 'Pronto para sair']];
 $('#estacoes').innerHTML = EST.map(([n], i) => `<div class="est" style="z-index:${i}">${vid(n, peq ? n + '-cel' : n)}</div>`).join('');
 const PECAS = [[30, 'Tampa do ventilador'], [52, 'Ventilador'], [80, 'Tampas laterais'], [125, 'Rotor e eixo'], [230, 'Estator, bobina de cobre'], [275, 'Caixa de ligação'], [320, 'Motor inteiro aberto']];
+// caso The Grow: quatro trechos do mesmo vídeo; o primeiro também entra na grade
+const RG = 'Imobiliário, lançamento rural';
+const G = [
+  {id: 'grow1', cat: 'filmes', wide: 1, ramo: RG, r: 'Abertura', t: 'Legenda animada e teaser de cinema', d: 'O gancho com a legenda entrando palavra por palavra, a vinheta do canal e o teaser em faixas de cinema.', dur: '0:37'},
+  {id: 'grow2', cat: 'filmes', wide: 1, ramo: RG, r: 'A fazenda', t: 'Mapa e infográficos explicando o projeto', d: 'Números na fala do apresentador, mapa da fazenda e infográficos animados no lugar de plano parado.', dur: '0:36'},
+  {id: 'grow3', cat: 'filmes', wide: 1, ramo: RG, r: 'As casas', t: 'Placas de planta e preço presas na cena', d: 'Cada modelo de casa ganha uma placa animada com metragem, quartos e preço, acompanhando a câmera.', dur: '0:41'},
+  {id: 'grow4', cat: 'filmes', wide: 1, ramo: RG, r: 'Localização', t: 'Uma cidade ilustrada, do mercado ao foguete', d: 'O entorno contado em ilustração animada: comércio, estradas, escola, praia e lançamento de foguete.', dur: '0:53'}
+];
 // trabalhos: a ordem fecha as linhas da grade (um 16:9 ocupa o lugar de três 9:16)
 const W = [
   {id: 'rp', cat: 'motion', wide: 1, ramo: 'Cosméticos, fábrica', t: 'Filme de processo em 3D', d: 'Da matéria-prima ao frasco: pesagem, laboratório, envase, inspeção e esterilização, modelados e animados no Blender.', dur: '0:54'},
@@ -453,7 +481,7 @@ const W = [
   {id: 'wax1', cat: 'anuncio', ramo: 'Automotivo, cera spray', t: 'Wax & Dry', d: 'Criativo de produto com luz de estúdio e aplicação no carro.', dur: '0:23'},
   {id: 'skydb', cat: 'anuncio', ramo: 'Gráfica, embalagens', t: 'Coleção em detalhe', d: 'Macro de produto impresso, cortado no tempo da trilha.', dur: '0:30'},
   {id: 'dm', cat: 'motion', wide: 1, ramo: 'Autoral, bastidor da edição', t: '6 camadas em 30 s', d: 'Um vídeo desmontado em painéis de vidro: captação, corte, cor, som, legenda e motion 3D.', dur: '0:34'},
-  {id: 'grow', cat: 'filmes', wide: 1, ramo: 'Imobiliário, lançamento rural', t: 'Abertura de lançamento', d: 'Abertura cinematográfica e infográficos animados. Trecho de 45 s.', dur: '0:45'},
+  G[0],
   {id: 'np4', cat: 'anuncio', ramo: 'Estética, depilação a laser', t: 'É isso mesmo', d: 'Reel de loja com logo animado, tecnologia e oferta.', dur: '0:22'},
   {id: 'cake3', cat: 'fala', ramo: 'Confeitaria, técnica', t: 'A flor de chantilly', d: 'Macro do bico de confeitar com a fala da chef por cima.', dur: '1:45'},
   {id: 'ppquiz', cat: 'fala', ramo: 'Saúde e fitness, quiz', t: 'Quem errar paga 10', d: 'Desafio de perguntas com placar animado e imagens de apoio.', dur: '0:49'},
@@ -627,10 +655,12 @@ function desenharFaixas() {
 // 7. trabalhos: prévia curta tocando na grade; o clique abre a peça inteira
 const grade = $('#grade'), chips = $('#chips');
 let lista = W, atual = -1;
+const cartao = (w, r = w.ramo) => `<article class="card${w.wide ? ' wide' : ''}"><button class="scr" type="button" data-id="${w.id}" aria-label="Assistir: ${esc(w.t)}, ${w.dur}"><video src="media/w/${w.id}-p.mp4${V10}" data-poster="media/w/${w.id}.jpg${V10}" muted loop playsinline preload="none"></video><span class="dur">${PLAY}${w.dur}</span></button><div class="meta"><span>${esc(r)}</span><h3>${esc(w.t)}</h3></div></article>`;
+$('#caso').innerHTML = G.map(w => cartao(w, w.r)).join('');
 function filtrar(k) {
   lista = W.filter(w => k === 'todos' || w.cat === k);
   chips.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c.dataset.k === k ? 'true' : 'false'));
-  grade.innerHTML = lista.map(w => `<article class="card${w.wide ? ' wide' : ''}"><button class="scr" type="button" data-id="${w.id}" aria-label="Assistir: ${esc(w.t)}, ${w.dur}"><video src="media/w/${w.id}-p.mp4${V10}" data-poster="media/w/${w.id}.jpg${V10}" muted loop playsinline preload="none"></video><span class="dur">${PLAY}${w.dur}</span></button><div class="meta"><span>${esc(w.ramo)}</span><h3>${esc(w.t)}</h3></div></article>`).join('');
+  grade.innerHTML = lista.map(w => cartao(w)).join('');
   observar(grade);
 }
 chips.innerHTML = CATS.map(([k, l]) => `<button class="chip" type="button" data-k="${k}" aria-pressed="false">${l}<small>${conta(k)}</small></button>`).join('');
@@ -644,8 +674,8 @@ function mostrar(i) {
   $('#pRamo').textContent = w.ramo; $('#pT').textContent = w.t; $('#pD').textContent = w.d;
   pv.play().catch(() => {});
 }
-function abrir(id) {
-  if (!lista.some(w => w.id === id)) lista = W;
+function abrir(id, caso) {
+  if (caso) lista = G; else if (lista === G || !lista.some(w => w.id === id)) lista = W;
   if (!rv.muted) { rv.muted = true; rotuloSom(); }
   if (!bfv.muted) { bfv.muted = true; bfSomT.textContent = 'Ouvir com som'; }
   if (lenis) lenis.stop();
@@ -659,7 +689,7 @@ dlg.addEventListener('close', () => {
   etapa = -2;
   $$('main video').forEach(v => { if (!v.closest('.est') && emTela(v)) v.play().catch(() => {}); });
 });
-document.addEventListener('click', e => { const b = e.target.closest('.scr,.ver'); if (b) abrir(b.dataset.id); });
+document.addEventListener('click', e => { const b = e.target.closest('.scr,.ver'); if (b) abrir(b.dataset.id, !!b.closest('#caso')); });
 $('#pClose').addEventListener('click', () => dlg.close());
 $('#pPrev').addEventListener('click', () => mostrar(atual - 1));
 $('#pNext').addEventListener('click', () => mostrar(atual + 1));
@@ -676,7 +706,7 @@ requestAnimationFrame(() => { $('#abertura .cena').classList.add('in'); document
 // palco: a luz troca de cor com a cena e desce devagar com a rolagem
 const palco = $('#palco'), luz = $('#luz');
 const TINTAS = [['#abertura', '#ff7a2f'], ['#faco', '#ff6a2b'], ['#fabrica', '#3d5afe'], ['#motorS', '#5b7fb8'], ['#bruto', '#d1a35c'],
-  ['#molho', '#ff5a1f'], ['#trabalhos', '#7c6cff'], ['#sobre', '#4f8fd6'], ['#contato', '#ff6a2b']].map(([q, c]) => [$(q), c]);
+  ['#molho', '#ff5a1f'], ['#grow', '#5f9a5a'], ['#trabalhos', '#7c6cff'], ['#sobre', '#4f8fd6'], ['#contato', '#ff6a2b']].map(([q, c]) => [$(q), c]);
 let tinta = '';
 function fundo() {
   let c = TINTAS[0][1];
@@ -687,7 +717,7 @@ function fundo() {
 
 // linha do tempo: um clipe por capítulo, da largura que ele ocupa na página
 const CAP = [['abertura', 'Reel'], ['faco', 'O que faço'], ['fabrica', 'Fábrica 3D'], ['motorS', 'Motor 3D'], ['bruto', 'Antes e depois'],
-  ['molho', 'Anúncio'], ['trabalhos', 'Trabalhos'], ['sobre', 'Sobre'], ['contato', 'Contato']].map(([id, n]) => ({el: $('#' + id), id, n}));
+  ['molho', 'Anúncio'], ['grow', 'Vídeo longo'], ['trabalhos', 'Trabalhos'], ['sobre', 'Sobre'], ['contato', 'Contato']].map(([id, n]) => ({el: $('#' + id), id, n}));
 const tl = $('#tl');
 tl.innerHTML = CAP.map(c => `<a href="#${c.id}"><span>${c.n}</span><i></i></a>`).join('');
 const clipes = [...tl.children];
