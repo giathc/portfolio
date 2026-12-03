@@ -101,8 +101,8 @@ video{display:block;width:100%;height:100%;object-fit:cover;background:#000}
 #estacoes{position:absolute;inset:0;z-index:0}
 .est{position:absolute;inset:0}
 /* o render traz o nome da etapa gravado embaixo; o vídeo passa 18% da tela para baixo e esse rótulo fica fora */
-.est video{position:absolute;inset:0 0 auto;height:118%;object-position:50% 0}
-.fab-veu{position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,9,11,.97) 0,rgba(8,9,11,.86) 15%,transparent 42%),linear-gradient(180deg,rgba(8,9,11,.55),transparent 24%);pointer-events:none}
+.est video{position:absolute;inset:0;height:100%;object-position:50% 50%}
+.fab-veu{position:absolute;inset:0;background:radial-gradient(75% 85% at 0 100%,rgba(8,9,11,.94) 0,rgba(8,9,11,.72) 34%,transparent 70%),linear-gradient(0deg,rgba(8,9,11,.6) 0,transparent 16%),linear-gradient(180deg,rgba(8,9,11,.5),transparent 20%);pointer-events:none}
 .fab-intro{position:absolute;inset:0;background:rgba(8,9,11,.6);transition:opacity .5s;pointer-events:none}
 .fab-tit{position:absolute;left:max(5vw,20px);top:15vh;max-width:min(820px,88vw);transition:opacity .5s}
 .fab-tit .l{color:#cfcac1}
@@ -447,7 +447,7 @@ const retrato = () => innerWidth / innerHeight < .75;
 if (reduce) document.documentElement.classList.add('rm');
 // nada baixa antes da hora: o pôster só entra quando o vídeo está a duas telas de distância e o vídeo
 // só baixa quando entra na tela (preload none + play pelo IntersectionObserver). No celular a fábrica vem em 1280.
-const peq = matchMedia('(max-width:600px)').matches, V9 = '?v=11', V10 = '?v=12';
+const peq = matchMedia('(max-width:600px)').matches, V9 = '?v=13', V10 = '?v=12';
 const vid = (n, arq = n) => `<video src="media/${arq}.mp4${V9}" data-poster="media/${n}.jpg${V9}" muted loop playsinline preload="none"></video>`;
 const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>';
 
