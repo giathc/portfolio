@@ -122,7 +122,7 @@ video{display:block;width:100%;height:100%;object-fit:cover;background:#000}
 .ver-cena{position:absolute;right:max(5vw,20px);bottom:9vh;z-index:2}
 
 /* 4. motor */
-#motorS{height:380vh}
+#motorS{height:620vh}
 #motor{position:absolute;inset:0;width:100%;height:100%;
   -webkit-mask-image:linear-gradient(180deg,transparent,#000 16%,#000 84%,transparent);mask-image:linear-gradient(180deg,transparent,#000 16%,#000 84%,transparent)}
 .mo-veu{position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,9,11,.85) 0,rgba(8,9,11,.35) 45%,transparent 70%),linear-gradient(0deg,rgba(8,9,11,.7),transparent 35%);pointer-events:none}
@@ -520,8 +520,172 @@ const io = new IntersectionObserver(es => es.forEach(e => {
 }), {rootMargin: '150px'});
 function observar(raiz) { raiz.querySelectorAll('video').forEach(v => { if (v === pv) return; io.observe(v); if (v.dataset.poster) ioPoster.observe(v); }); }
 
-// 4. motor: todos os 403 quadros do Blender, um para cada ponto da rolagem (carrega só quando a seção chega perto).
-const cv = $('#motor'), cx = cv.getContext('2d'), N = 403;
+// Passa o motor quadro a quadro a partir de um H.264 cru (Annex B), decodificado pela placa com WebCodecs.
+//
+// Por que não imagens: cada quadro webp de 1920x1080 custa uma decodificação na hora de desenhar e o navegador
+// não guarda centenas deles decodificados — é isso que faz a rolagem engasgar. Aqui a placa entrega o quadro
+// pronto, o arquivo inteiro pesa uma fração e dá para ter 3x mais quadros (movimento contínuo, sem degrau).
+//
+// O filme tem chave curta (GOP) e SPS/PPS repetidos em toda chave, então andar para trás é só voltar à chave
+// anterior e decodificar o punhado de quadros até o ponto pedido.
+//
+// Uso:
+//   const f = new Filme(); await f.carregar('/foto/motor-pc');   // .json + .h264
+//   f.ir(k); f.bombear(); f.desenhar(ctx, caixa);                // uma vez por quadro de tela
+class Filme {
+  constructor({folga = 16, guarda = 16} = {}) {
+    this.folga = folga;        // quadros decodificados à frente do alvo
+    // Quantos quadros ficam guardados em volta do alvo. É preciso ser avarento: cada VideoFrame aberto é um
+    // espaço no estoque da placa, e segurar muitos (uns 20 em 1920x1080) trava o decodificador — ele para de
+    // entregar quadros até alguém fechar os antigos.
+    this.guarda = guarda;
+    this.quadros = new Map();  // índice -> VideoFrame
+    this.alvo = 0; this.prox = null; this.mostrado = -1;
+    this.pronto = false; this.falhou = false; this.recebido = 0;
+  }
+
+  static disponivel() {
+    return typeof VideoDecoder === 'function' && typeof EncodedVideoChunk === 'function';
+  }
+
+  async carregar(base, aviso) {
+    try {
+      const d = await fetch(base + '.json').then(r => r.ok ? r.json() : Promise.reject(r.status));
+      if (!(await VideoDecoder.isConfigSupported({codec: d.codec, optimizeForLatency: true})).supported) throw 'codec';
+      this.d = d; this.bytes = new Uint8Array(d.q[d.n - 1][0] + d.q[d.n - 1][1]);
+      this.configurar();
+      this.baixar(base + '.h264', aviso);   // em segundo plano: já dá para passar o começo
+      this.pronto = true;
+    } catch (e) { this.falhou = true; }
+    return !this.falhou;
+  }
+
+  configurar() {
+    if (this.dec) { try { this.dec.close(); } catch (e) {} }
+    this.dec = new VideoDecoder({
+      output: f => {
+        const i = Math.round(f.timestamp / 1000);
+        if (this.quadros.has(i) || i > this.d.n) { f.close(); return; }
+        this.quadros.set(i, f);
+      },
+      error: () => { this.falhou = true; },
+    });
+    this.dec.configure({codec: this.d.codec, optimizeForLatency: true});
+    this.prox = null; this.inicio = 0;
+  }
+
+  async baixar(url, aviso) {
+    const r = await fetch(url);
+    const leitor = r.body.getReader();
+    for (;;) {
+      const {done, value} = await leitor.read();
+      if (done) break;
+      this.bytes.set(value, this.recebido); this.recebido += value.length;
+      if (aviso) aviso(this.recebido / this.bytes.length);
+    }
+  }
+
+  // último quadro cujos bytes já chegaram
+  get limite() {
+    const q = this.d.q;
+    let a = 0, b = this.d.n - 1;
+    if (this.recebido >= this.bytes.length) return b;
+    while (b - a > 1) { const m = (a + b) >> 1; if (q[m][0] + q[m][1] <= this.recebido) a = m; else b = m; }
+    return q[a][0] + q[a][1] <= this.recebido ? a : -1;
+  }
+
+  chaveDe(k) { for (let i = Math.min(k, this.d.n - 1); i >= 0; i--) if (this.d.q[i][2]) return i; return 0; }
+
+  ir(k) { this.alvo = k; }
+
+  enviar(i) {
+    const [o, t, chave] = this.d.q[i];
+    this.dec.decode(new EncodedVideoChunk({
+      type: chave ? 'key' : 'delta', timestamp: i * 1000, duration: 1000,
+      data: this.bytes.subarray(o, o + t),
+    }));
+  }
+
+  // volta a decodificar a partir da chave c (só quando o alvo ficou para trás do que já foi enviado)
+  reiniciar(c) {
+    try {
+      this.dec.reset();
+      if (this.dec.state !== 'configured') this.dec.configure({codec: this.d.codec, optimizeForLatency: true});
+    } catch (e) { this.configurar(); }
+    this.chaveAtual = c; this.inicio = c; this.prox = c;
+  }
+
+  bombear() {
+    if (!this.pronto || this.falhou) return;
+    const n = this.d.n, teto = this.limite;
+    if (teto < 0) return;
+    const k = Math.max(0, Math.min(n - 1, Math.round(this.alvo), teto));
+    // enviar à frente deixa `prox` adiante do alvo: isso é normal e NÃO é motivo para recomeçar.
+    // Só recomeça quando o alvo ficou atrás do que já foi enviado e não está guardado.
+    if (this.prox === null) { this.chaveAtual = this.inicio = this.prox = this.chaveDe(k); }
+    else {
+      // o quadro k já está guardado, ou foi enviado e ainda está na fila da placa? então é só esperar.
+      const enviado = k >= this.inicio && k < this.prox;
+      const vindo = this.quadros.has(k) || (enviado && this.dec.decodeQueueSize > 0);
+      if (!vindo && k < this.prox) this.reiniciar(this.chaveDe(k));
+    }
+    this.limpar(k);   // devolver os quadros velhos ANTES de pedir novos, senão a placa fica sem espaço
+    const ate = Math.min(n - 1, teto, k + this.folga);
+    while (this.prox <= ate && this.dec.decodeQueueSize < 12) {
+      if (this.d.q[this.prox][2]) this.chaveAtual = this.prox;
+      this.enviar(this.prox++);
+    }
+  }
+
+  limpar(k) {
+    for (const [i, f] of this.quadros) {
+      if (i < k - this.guarda * 0.6 || i > k + this.guarda) { f.close(); this.quadros.delete(i); }
+    }
+  }
+
+  // o quadro mais perto do alvo que já está decodificado (nunca deixa a tela em branco)
+  melhor(k) {
+    if (this.quadros.has(k)) return k;
+    let achado = -1, dist = 1e9;
+    for (const i of this.quadros.keys()) { const d = Math.abs(i - k); if (d < dist) { dist = d; achado = i; } }
+    return achado;
+  }
+
+  // o VideoFrame mais perto de k que já está decodificado (para quem desenha por fora)
+  quadroPronto(k) {
+    if (!this.pronto || this.falhou) return null;
+    const i = this.melhor(Math.max(0, Math.min(this.d.n - 1, Math.round(k))));
+    if (i < 0) return null;
+    this.mostrado = i;
+    return this.quadros.get(i);
+  }
+
+  soltar() {
+    for (const f of this.quadros.values()) f.close();
+    this.quadros.clear();
+    try { this.dec.close(); } catch (e) {}
+    this.pronto = false;
+  }
+
+  // caixa(larg, alt) -> [x, y, w, h] no destino; devolve true se desenhou algo
+  desenhar(cx, caixa) {
+    if (!this.pronto || this.falhou) return false;
+    const k = Math.max(0, Math.min(this.d.n - 1, Math.round(this.alvo)));
+    const i = this.melhor(k);
+    if (i < 0) return false;
+    const f = this.quadros.get(i);
+    const [x, y, w, h] = caixa(this.d.larg, this.d.alt);
+    cx.fillStyle = '#000'; cx.fillRect(0, 0, cx.canvas.width, cx.canvas.height);
+    cx.drawImage(f, x, y, w, h);
+    this.mostrado = i;
+    return true;
+  }
+}
+
+// 4. motor: o movimento vem de um filme H.264 com 1207 quadros (3 por quadro do render antigo), decodificado pela
+// placa; sem WebCodecs cai nos 403 quadros em webp, em pares. Só começa quando a seção chega perto.
+const cv = $('#motor'), cx = cv.getContext('2d'), N = 403, NF = 3 * (N - 1) + 1;
+let filme = null, filmeLayout = '', qSuave = -1, tMotor = 0;
 let pasta = '', ultimo = -9, alvo = 0, CURVA = null;
 // curva.json: quanto a imagem muda a cada quadro, acumulado. A rolagem segue o movimento, não o relógio do render,
 // para não disparar nas trocas de peça e parar nas pausas (um quarto ainda segue o relógio, para as pausas respirarem)
@@ -543,6 +707,20 @@ const tem = k => !!pares[k >> 1];
 function carregarMotor() {
   const r = S.mot.getBoundingClientRect(); if (r.top > innerHeight * 3 || r.bottom < -innerHeight * 3) return;
   const p = retrato() ? 'cel' : 'pc';
+  if (p !== filmeLayout && Filme.disponivel()) {
+    filmeLayout = p;
+    if (filme) { filme.soltar(); filme = null; }
+    const f = new Filme(p === 'cel' ? {folga: 12, guarda: 12} : {});
+    f.carregar(`../media/motor2/motor-${p}`).then(ok => {
+      if (filmeLayout !== p) { f.soltar(); return; }
+      if (ok && f.d.n >= NF) { if (filme) filme.soltar(); filme = f; ultimo = -9; }
+      else carregarPares(p);
+    });
+    return;
+  }
+  if (p !== filmeLayout) carregarPares(p);
+}
+function carregarPares(p) {
   if (p === pasta) return;
   pasta = p; pares.length = 0; ultimo = -9;
   let i = 0;
@@ -554,6 +732,21 @@ function carregarMotor() {
 function tamanhoCanvas() { const d = Math.min(devicePixelRatio || 1, 1.5); cv.width = innerWidth * d; cv.height = innerHeight * d; ultimo = -9; }
 // k é fracionário: entre dois quadros vizinhos, o de cima entra por transparência (sem degrau entre um e outro)
 function pintar(k, x, y, w, h) { const im = pares[k >> 1], fh = im.height / 2; cx.drawImage(im, 0, (k & 1) * fh, im.width, fh, x, y, w, h); }
+// mesma moldura para o filme e para as imagens: o motor fica a ~66% da largura no PC e no quarto de cima no vertical
+function moldura(iw, ih) {
+  const Wc = cv.width, H = cv.height, s = Math.max(Wc / iw, H / ih), w = iw * s, h = ih * s, vert = ih > iw;
+  return [vert ? (Wc - w) / 2 : clamp(Wc / 2 - .66 * w, Wc - w, 0),
+          vert ? clamp(.44 * H - .25 * h, H - h, H * .3) : (H - h) / 2, w, h];
+}
+function desenharFilme(q) {
+  const vf = filme.quadroPronto(q);
+  if (!vf) return false;
+  const [x, y, w, h] = moldura(vf.displayWidth, vf.displayHeight);
+  cx.imageSmoothingQuality = 'medium';
+  cx.globalAlpha = 1; cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height);
+  cx.drawImage(vf, x, y, w, h);
+  return true;
+}
 function desenhar(k, forcar) {
   alvo = k; if (!forcar && Math.abs(k - ultimo) < .02) return;
   let a = Math.floor(k); while (a > 0 && !tem(a)) a--;
@@ -565,24 +758,35 @@ function desenhar(k, forcar) {
   let t = b > a ? clamp((k - a) / (b - a)) : 0;
   if (b - a > 1) { if (t > .5 && tem(b)) a = b; t = 0; }
   const im = pares[a >> 1], iw = im.width, ih = im.height / 2;
-  const Wc = cv.width, H = cv.height, s = Math.max(Wc / iw, H / ih), w = iw * s, h = ih * s;
-  // o motor fica a ~66% da largura nos quadros do PC e no quarto de cima nos verticais: traz ele para o meio da tela
-  const vert = ih > iw;
-  const x = vert ? (Wc - w) / 2 : clamp(Wc / 2 - .66 * w, Wc - w, 0);
-  const y = vert ? clamp(.44 * H - .25 * h, H - h, H * .3) : (H - h) / 2;
+  const [x, y, w, h] = moldura(iw, ih);
   cx.imageSmoothingQuality = 'high';
-  cx.globalAlpha = 1; cx.fillStyle = '#000'; cx.fillRect(0, 0, Wc, H);
+  cx.globalAlpha = 1; cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height);
   pintar(a, x, y, w, h);
   if (t > .01 && b !== a && tem(b)) { cx.globalAlpha = t; pintar(b, x, y, w, h); cx.globalAlpha = 1; }
 }
+window.__motor = {get filme() { return filme; }, get pasta() { return pasta; }, get q() { return qSuave; }, get pares() { return pares.filter(Boolean).length; }};
 const abTit = $('#abTit'), peca = $('#peca'), abFim = $('#abFim');
 let pecaAtual = -1;
 function motor() {
   if (!emTela(S.mot)) return;
-  if (!pasta) carregarMotor();
+  if (!pasta && !filmeLayout) carregarMotor();
   const p = reduce ? 1 : prog(S.mot);
-  const q = quadroDe(map(p, .06, .86));
-  desenhar(q);
+  let q = quadroDe(map(p, .06, .86));
+  if (filme && filme.pronto && !filme.falhou) {
+    // o motor persegue a rolagem com folga: nunca passa de ~2 etapas por segundo, para a desmontagem
+    // ficar macia mesmo num empurrão rápido de rolagem (e para a placa não ter de decodificar aos saltos)
+    const agora = performance.now(), dt = tMotor ? Math.min(.05, (agora - tMotor) / 1000) : .016;
+    tMotor = agora;
+    const alvoQ = clamp(q * 3, 0, NF - 1);
+    if (qSuave < 0 || reduce) qSuave = alvoQ;
+    else {
+      const passo = dt * 300;
+      qSuave += clamp((alvoQ - qSuave) * (1 - Math.exp(-dt * 11)), -passo, passo);
+      if (Math.abs(alvoQ - qSuave) < .02) qSuave = alvoQ;
+    }
+    filme.ir(qSuave); filme.bombear();
+    if (desenharFilme(qSuave)) q = qSuave / 3; else desenhar(q);
+  } else desenhar(q);
   const s = map(p, .04, .16);
   abTit.style.opacity = 1 - s; abTit.style.transform = `scale(${1 - .06 * s})`; abTit.style.filter = s > .01 ? `blur(${8 * s}px)` : '';
   let i = -1; PECAS.forEach(([f], j) => { if (q >= f) i = j; });
@@ -745,7 +949,7 @@ if (!reduce && window.Lenis) { lenis = new Lenis({lerp: .09, smoothWheel: true})
 function irPara(el, off = 0) { if (lenis) lenis.scrollTo(el, {offset: off}); else scrollTo(0, el.getBoundingClientRect().top + scrollY + off); }
 $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); irPara($(a.getAttribute('href'))); }));
 function laco(t) { if (lenis) lenis.raf(t); quadro(); if (emTela(fx)) desenharFaixas(); requestAnimationFrame(laco); }
-function medir() { tamanhoCanvas(); if (pasta) carregarMotor(); medirTl(); quadro(); }
+function medir() { tamanhoCanvas(); if (pasta || filmeLayout) carregarMotor(); medirTl(); quadro(); }
 addEventListener('resize', medir);
 addEventListener('load', medirTl);
 medir(); requestAnimationFrame(laco);
