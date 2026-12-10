@@ -456,7 +456,7 @@ const retrato = () => innerWidth / innerHeight < .75;
 if (reduce) document.documentElement.classList.add('rm');
 // nada baixa antes da hora: o pôster só entra quando o vídeo está a duas telas de distância e o vídeo
 // só baixa quando entra na tela (preload none + play pelo IntersectionObserver). No celular a fábrica vem em 1280.
-const peq = matchMedia('(max-width:600px)').matches, V9 = '?v=13', V10 = '?v=12';
+const peq = matchMedia('(max-width:600px)').matches, V9 = '?v=13', V10 = '?v=14';
 const vid = (n, arq = n) => `<video src="../media/${arq}.mp4${V9}" data-poster="../media/${n}.jpg${V9}" muted loop playsinline preload="none"></video>`;
 const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>';
 

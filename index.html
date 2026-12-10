@@ -4,9 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lucas Giatti · Motion 3D e edição</title>
-<link rel="alternate" hreflang="pt-BR" href="https://lucasgiatti.github.io/">
-<link rel="alternate" hreflang="en" href="https://lucasgiatti.github.io/en/">
-<link rel="alternate" hreflang="x-default" href="https://lucasgiatti.github.io/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap">
@@ -67,11 +64,6 @@ video{display:block;width:100%;height:100%;object-fit:cover;background:#000}
 /* topo */
 .top{position:fixed;inset:0 0 auto;z-index:30;display:flex;justify-content:space-between;align-items:center;padding:14px max(5vw,20px) 26px;background:linear-gradient(180deg,rgba(8,9,11,.8),rgba(8,9,11,0));pointer-events:none}
 .top a{pointer-events:auto}
-.rt{display:flex;align-items:center;gap:18px}
-.lang{display:flex;align-items:center;gap:2px;font:600 13px/1 var(--f);letter-spacing:.08em;color:var(--line)}
-.lang a{padding:10px 6px;color:var(--mute);text-decoration:none;transition:color .2s}
-.lang a[aria-current=true]{color:var(--ink)}
-.lang a:hover{color:var(--acc)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 24px;border-radius:999px;background:var(--acc);color:#111317;font:700 16px/1 var(--f);text-decoration:none;border:0;cursor:pointer;transition:transform .3s var(--ease)}
 .btn:hover{transform:translateY(-2px)}
 .btn.sm{min-height:40px;padding:0 18px;font-size:14px}
@@ -291,8 +283,7 @@ dialog::backdrop{background:rgba(5,6,8,.92)}
 <div id="palco" aria-hidden="true"><i class="luz" id="luz"></i><i class="chao"></i><i class="vin"></i><i class="grao"></i></div>
 <header class="top">
   <a class="logo" href="#abertura" aria-label="Giatti, início"><span class="g" aria-hidden="true"><i>G</i><i>G</i></span><span aria-hidden="true">iatti</span><b></b></a>
-  <div class="rt"><nav class="lang" aria-label="Idioma"><a href="/" hreflang="pt-BR" lang="pt-BR" aria-current="true">PT</a><span aria-hidden="true">|</span><a href="/en/" hreflang="en" lang="en">EN</a></nav>
-  <a class="btn sm" href="https://wa.me/5513991232688?text=Oi%20Lucas%2C%20vi%20seu%20portf%C3%B3lio">WhatsApp</a></div>
+  <a class="btn sm" href="https://wa.me/5513991232688?text=Oi%20Lucas%2C%20vi%20seu%20portf%C3%B3lio">WhatsApp</a>
 </header>
 <div class="cursor" id="cursor" aria-hidden="true">som</div>
 
@@ -456,7 +447,7 @@ const retrato = () => innerWidth / innerHeight < .75;
 if (reduce) document.documentElement.classList.add('rm');
 // nada baixa antes da hora: o pôster só entra quando o vídeo está a duas telas de distância e o vídeo
 // só baixa quando entra na tela (preload none + play pelo IntersectionObserver). No celular a fábrica vem em 1280.
-const peq = matchMedia('(max-width:600px)').matches, V9 = '?v=13', V10 = '?v=12';
+const peq = matchMedia('(max-width:600px)').matches, V9 = '?v=13', V10 = '?v=14';
 const vid = (n, arq = n) => `<video src="media/${arq}.mp4${V9}" data-poster="media/${n}.jpg${V9}" muted loop playsinline preload="none"></video>`;
 const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>';
 
